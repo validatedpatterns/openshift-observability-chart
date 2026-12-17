@@ -8,6 +8,10 @@ kind: MultiClusterObservability
 {{ include "openshift-observability.metadata" $meta }}
 spec:
   observabilityAddonSpec: {}
+  {{- with .Values.acmObservability.multiClusterObservability.capabilities }}
+  capabilities:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
   storageConfig:
     {{- with $class }}
     storageClass: {{ . }}

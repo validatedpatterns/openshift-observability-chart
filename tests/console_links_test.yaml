@@ -1,0 +1,110 @@
+suite: console links
+templates:
+  - templates/console-links.yaml
+release:
+  name: observability
+tests:
+  - it: renders nothing by default
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: links a grafana dashboard from the application launcher
+    set:
+      global:
+        hubClusterDomain: apps.hub.example.com
+      consoleLinks:
+        rdr-rpo-compliance:
+          enabled: true
+          text: Regional DR - RPO Compliance
+          grafanaDashboard:
+            uid: rdr-rpo-compliance
+            slug: regional-dr-rpo-compliance-per-drpc
+          applicationMenu:
+            section: Disaster Recovery
+            imageURL: data:image/svg+xml,%3Csvg%3E
+    asserts:
+      - hasDocuments:
+          count: 1
+      - isKind:
+          of: ConsoleLink
+      - equal:
+          path: metadata.name
+          value: rdr-rpo-compliance
+      - equal:
+          path: spec.location
+          value: ApplicationMenu
+      - equal:
+          path: spec.text
+          value: Regional DR - RPO Compliance
+      - equal:
+          path: spec.href
+          value: https://grafana-open-cluster-management-observability.apps.hub.example.com/d/rdr-rpo-compliance/regional-dr-rpo-compliance-per-drpc
+      - equal:
+          path: spec.applicationMenu.section
+          value: Disaster Recovery
+      - equal:
+          path: spec.applicationMenu.imageURL
+          value: data:image/svg+xml,%3Csvg%3E
+
+  - it: defaults text and section, keeps an explicit href, skips a disabled sibling
+    set:
+      consoleLinks:
+        dr-health:
+          enabled: true
+          href: https://example.com/health
+        skipped:
+          enabled: false
+          href: https://example.com/gone
+    asserts:
+      - hasDocuments:
+          count: 1
+      - equal:
+          path: metadata.name
+          value: dr-health
+      - equal:
+          path: spec.text
+          value: dr-health
+      - equal:
+          path: spec.href
+          value: https://example.com/health
+      - equal:
+          path: spec.applicationMenu.section
+          value: Red Hat Applications
+      - notExists:
+          path: spec.applicationMenu.imageURL
+
+  - it: builds the grafana href without a slug and follows the observability namespace
+    set:
+      global:
+        hubClusterDomain: apps.hub.example.com
+      acmObservability:
+        namespace: telemeter-custom
+      consoleLinks:
+        link:
+          enabled: true
+          grafanaDashboard:
+            uid: dash
+    asserts:
+      - equal:
+          path: spec.href
+          value: https://grafana-telemeter-custom.apps.hub.example.com/d/dash/dash
+
+  - it: honors a grafanaDashboard host override and the help menu
+    set:
+      consoleLinks:
+        help-link:
+          enabled: true
+          location: HelpMenu
+          grafanaDashboard:
+            uid: dash
+            host: grafana.example.com
+    asserts:
+      - equal:
+          path: spec.location
+          value: HelpMenu
+      - equal:
+          path: spec.href
+          value: https://grafana.example.com/d/dash/dash
+      - notExists:
+          path: spec.applicationMenu

@@ -14,6 +14,41 @@ The chart does not adopt `cluster-monitoring-config`. A bootstrap Job and a Cron
 Dashboards, rules, and the RHACM allowlist stay off until you set them. Disaster recovery on the hub follows the two OpenShift Data Foundation 4.22 usages in
 [Monitoring disaster recovery health](https://docs.redhat.com/en/documentation/red_hat_openshift_data_foundation/4.22/html/configuring_openshift_data_foundation_disaster_recovery_for_openshift_workloads/monitoring_disaster_recovery_health).
 
+## Console links
+
+`consoleLinks.<name>` publishes a `ConsoleLink`, so a dashboard or any other URL is reachable from the OpenShift console application launcher (the 3x3 grid in the console header). `grafanaDashboard` builds the href to a dashboard in the RHACM observability Grafana from its `uid`:
+
+```yaml
+consoleLinks:
+  rdr-rpo-compliance:
+    enabled: true
+    text: Regional DR - RPO Compliance
+    grafanaDashboard:
+      uid: rdr-rpo-compliance
+    applicationMenu:
+      section: Disaster Recovery
+```
+
+The Grafana host follows `grafana-<acmObservability.namespace>.<global.hubClusterDomain>`, where the domain is the one the patterns operator injects. Set `href` for anything else, and `grafanaDashboard.host` when the route differs.
+
+## Perses dashboards (RHACM 2.17 Technology Preview, RHACM 5 GA)
+
+`acmObservability.multiClusterObservability.capabilities` is copied through into `MultiClusterObservability` as written. Enabling `platform.metrics.default` turns on the multicluster observability add-on (MCOA) platform metrics, and `platform.metrics.ui` renders hub and managed cluster dashboards in Perses through the Cluster Observability Operator console plugin, alongside Grafana:
+
+```yaml
+acmObservability:
+  multiClusterObservability:
+    capabilities:
+      platform:
+        metrics:
+          default:
+            enabled: true
+          ui:
+            enabled: true
+```
+
+Enabling platform metrics replaces the legacy metrics collectors, so `observability-metrics-custom-allowlist` stops being sufficient for custom metrics; RHACM documents migrating custom allowlists to `ScrapeConfig` and `PrometheusRule` resources. Grafana dashboards remain available in RHACM 5, and COO ships a Grafana import tool for converting dashboard JSON to `PersesDashboard` resources.
+
 Both usages need OpenShift 4.17, the Data Foundation Multicluster Orchestrator console plugin, and RHACM. `MultiClusterObservability` turns the disaster recovery Overview cards on.
 
 A default install creates the Thanos bucket on hub NooBaa and writes secret `thanos-object-storage` key `thanos.yaml` in `open-cluster-management-observability`. AWS, Azure, and GCP set the StatefulSet storage class to `gp3-csi`, `managed-csi`, or `standard-csi`.

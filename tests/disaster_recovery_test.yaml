@@ -105,3 +105,40 @@ tests:
           path: spec.storageConfig.storageClass
           value: managed-csi
         template: templates/multicluster-observability.yaml
+
+  - it: omits capabilities by default
+    values:
+      - ../examples/regional-dr-values.yaml
+    asserts:
+      - notExists:
+          path: spec.capabilities
+        template: templates/multicluster-observability.yaml
+
+  - it: copies a capabilities block into MultiClusterObservability
+    values:
+      - ../examples/regional-dr-values.yaml
+    set:
+      acmObservability:
+        multiClusterObservability:
+          capabilities:
+            platform:
+              metrics:
+                default:
+                  enabled: true
+                ui:
+                  enabled: true
+    asserts:
+      - equal:
+          path: spec.capabilities
+          value:
+            platform:
+              metrics:
+                default:
+                  enabled: true
+                ui:
+                  enabled: true
+        template: templates/multicluster-observability.yaml
+      - equal:
+          path: spec.observabilityAddonSpec
+          value: {}
+        template: templates/multicluster-observability.yaml
