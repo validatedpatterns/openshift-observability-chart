@@ -55,12 +55,16 @@ def thanos_yaml(bucket, endpoint_value, access_key, secret_key, insecure):
     return "\n".join(lines)
 
 
-def build_secret(configmap, secret, target_name, target_namespace, target_key, insecure):
+def build_secret(
+    configmap, secret, target_name, target_namespace, target_key, insecure
+):
     data = configmap.get("data") or {}
     host = (data.get("BUCKET_HOST") or "").strip()
     bucket = (data.get("BUCKET_NAME") or "").strip()
     if not host or not bucket:
-        raise SystemExit("object bucket configmap is missing BUCKET_HOST or BUCKET_NAME")
+        raise SystemExit(
+            "object bucket configmap is missing BUCKET_HOST or BUCKET_NAME"
+        )
     secret_data = secret.get("data") or {}
     body = thanos_yaml(
         bucket,

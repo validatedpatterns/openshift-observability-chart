@@ -1,0 +1,18 @@
+[FORMAT]
+# Black wraps at 88 columns; leave slack for long literals and URLs.
+max-line-length=120
+
+[MESSAGES CONTROL]
+# Style and design checks that fire on the in-cluster merge and bucket
+# scripts. Their %-formatting, size, and missing docstrings are stable,
+# tested behavior; refactoring them risks more than it buys.
+# W1510 (subprocess-run-check) stays enabled and is satisfied explicitly.
+disable=
+  missing-class-docstring,
+  missing-function-docstring,
+  consider-using-f-string,
+  too-many-return-statements,
+  too-many-branches,
+  too-many-arguments,
+  too-many-positional-arguments,
+  too-many-locals,

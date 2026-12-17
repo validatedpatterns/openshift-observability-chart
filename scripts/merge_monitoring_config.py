@@ -65,7 +65,11 @@ def merge(base, overlay):
     if isinstance(base, dict) and isinstance(overlay, dict):
         merged = dict(base)
         for key, item in overlay.items():
-            if key in merged and isinstance(merged[key], dict) and isinstance(item, dict):
+            if (
+                key in merged
+                and isinstance(merged[key], dict)
+                and isinstance(item, dict)
+            ):
                 merged[key] = merge(merged[key], item)
             else:
                 merged[key] = item
@@ -287,7 +291,7 @@ def _parse_flow_or_scalar(text):
 def _looks_like_key(text):
     if not text or text[0] in "\"'[{|>":
         return False
-    if text.startswith(("\"", "'")):
+    if text.startswith(('"', "'")):
         return False
     colon = text.find(":")
     if colon <= 0 or text[colon : colon + 3] == "://":
@@ -297,7 +301,7 @@ def _looks_like_key(text):
 
 
 def _split_key(stripped):
-    if stripped.startswith(("\"", "'")):
+    if stripped.startswith(('"', "'")):
         key, end = _parse_quoted(stripped, 0)
         rest = stripped[end:].lstrip()
         if not rest.startswith(":"):
@@ -312,7 +316,7 @@ def _split_key(stripped):
 
 
 def _parse_scalar(text):
-    if text.startswith(("\"", "'")):
+    if text.startswith(('"', "'")):
         value, end = _parse_quoted(text, 0)
         if text[end:].strip():
             raise ParseError("trailing scalar text %r" % text[end:])
@@ -341,11 +345,15 @@ def _parse_quoted(text, start):
                 index += 2
                 continue
             return "".join(chars), index + 1
-        if quote == "\"" and char == "\\":
+        if quote == '"' and char == "\\":
             if index + 1 >= len(text):
                 raise ParseError("dangling escape")
             escape = text[index + 1]
-            chars.append({"n": "\n", "t": "\t", "r": "\r", "\\": "\\", "\"": "\""}.get(escape, escape))
+            chars.append(
+                {"n": "\n", "t": "\t", "r": "\r", "\\": "\\", '"': '"'}.get(
+                    escape, escape
+                )
+            )
             index += 2
             continue
         if char == quote:
@@ -382,7 +390,9 @@ def _dump(value, indent):
             elif isinstance(item, list) and item:
                 lines.append("%s%s:\n%s" % (pad, rendered_key, _dump(item, indent + 2)))
             elif isinstance(item, str) and "\n" in item:
-                lines.append("%s%s: |-\n%s" % (pad, rendered_key, _dump_block(item, indent + 2)))
+                lines.append(
+                    "%s%s: |-\n%s" % (pad, rendered_key, _dump_block(item, indent + 2))
+                )
             else:
                 lines.append("%s%s: %s" % (pad, rendered_key, _dump_inline(item)))
         return "\n".join(lines)
@@ -448,7 +458,9 @@ def _plain_ok(text):
         return False
     if _is_int(text) or _is_float(text):
         return False
-    if text.startswith(("{", "[", "&", "*", "!", "|", ">", "'", "\"", "%", "@", "`", "#")):
+    if text.startswith(
+        ("{", "[", "&", "*", "!", "|", ">", "'", '"', "%", "@", "`", "#")
+    ):
         return False
     if any(char in text for char in ":#{}[]&*!|>'\"%@`,"):
         return False
@@ -456,13 +468,15 @@ def _plain_ok(text):
 
 
 def _run(args):
-    completed = subprocess.run(args, capture_output=True, text=True)
+    completed = subprocess.run(args, capture_output=True, text=True, check=False)
     return completed.returncode, completed.stdout, completed.stderr
 
 
 def _kubectl_get(namespace, name):
     cli = os.environ.get("CLI", "oc")
-    code, out, err = _run([cli, "get", "configmap", name, "-n", namespace, "-o", "json"])
+    code, out, err = _run(
+        [cli, "get", "configmap", name, "-n", namespace, "-o", "json"]
+    )
     if code != 0:
         if "NotFound" in err:
             return None
@@ -495,7 +509,9 @@ def main():
         desired = load_yaml(handle.read())
     if not isinstance(desired, dict):
         raise SystemExit("desired config must be a map")
-    reconcile(namespace, name, desired, lambda: _kubectl_get(namespace, name), _kubectl_save)
+    reconcile(
+        namespace, name, desired, lambda: _kubectl_get(namespace, name), _kubectl_save
+    )
 
 
 if __name__ == "__main__":

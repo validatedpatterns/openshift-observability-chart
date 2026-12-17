@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
+"""Unit tests for the cluster-monitoring-config merge logic."""
+
 import importlib.util
 import pathlib
 import unittest
 
 PATH = pathlib.Path(__file__).with_name("merge_monitoring_config.py")
 SPEC = importlib.util.spec_from_file_location("merge_monitoring_config", PATH)
+assert SPEC is not None and SPEC.loader is not None
 MODULE = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(MODULE)
 
@@ -56,16 +59,24 @@ class MergeMonitoringConfigTest(unittest.TestCase):
 
     def test_helm_style_list_indent(self):
         loaded = MODULE.load_yaml(HELM)
-        self.assertEqual(loaded["namespacesWithoutLabelEnforcement"], ["dr-observability"])
+        self.assertEqual(
+            loaded["namespacesWithoutLabelEnforcement"], ["dr-observability"]
+        )
         self.assertEqual(MODULE.load_yaml(MODULE.dump_yaml(loaded)), loaded)
 
     def test_merge_keeps_operator_keys_and_replaces_lists(self):
         merged = MODULE.merge(MODULE.load_yaml(LIVE), MODULE.load_yaml(DESIRED))
         self.assertEqual(merged["prometheusK8s"]["retention"], "15d")
-        self.assertEqual(merged["prometheusK8s"]["externalLabels"]["managed_cluster"], "abcdef")
+        self.assertEqual(
+            merged["prometheusK8s"]["externalLabels"]["managed_cluster"], "abcdef"
+        )
         self.assertIn("buddyinfo", merged["nodeExporter"]["collectors"])
-        self.assertEqual(len(merged["prometheusK8s"]["additionalAlertmanagerConfigs"]), 1)
-        replaced = MODULE.merge(merged, {"prometheusK8s": {"additionalAlertmanagerConfigs": []}})
+        self.assertEqual(
+            len(merged["prometheusK8s"]["additionalAlertmanagerConfigs"]), 1
+        )
+        replaced = MODULE.merge(
+            merged, {"prometheusK8s": {"additionalAlertmanagerConfigs": []}}
+        )
         self.assertEqual(replaced["prometheusK8s"]["additionalAlertmanagerConfigs"], [])
         self.assertEqual(replaced["prometheusK8s"]["retention"], "15d")
 
@@ -86,7 +97,11 @@ class MergeMonitoringConfigTest(unittest.TestCase):
         live = {
             "apiVersion": "v1",
             "kind": "ConfigMap",
-            "metadata": {"name": "cluster-monitoring-config", "namespace": "openshift-monitoring", "resourceVersion": "1"},
+            "metadata": {
+                "name": "cluster-monitoring-config",
+                "namespace": "openshift-monitoring",
+                "resourceVersion": "1",
+            },
             "data": {"config.yaml": LIVE},
         }
 
@@ -115,7 +130,9 @@ class MergeMonitoringConfigTest(unittest.TestCase):
                 "namespace": "openshift-monitoring",
                 "resourceVersion": "3",
                 "annotations": {
-                    "argocd.argoproj.io/tracking-id": "observability:/ConfigMap:openshift-monitoring/cluster-monitoring-config",
+                    "argocd.argoproj.io/tracking-id": (
+                        "observability:/ConfigMap:openshift-monitoring/cluster-monitoring-config"
+                    ),
                     "argocd.argoproj.io/sync-wave": "1",
                     "keep": "yes",
                 },
@@ -145,9 +162,17 @@ class MergeMonitoringConfigTest(unittest.TestCase):
             if state["n"] == 1:
                 raise MODULE.AlreadyExists("exists")
             self.assertTrue(create)
-            self.assertEqual(obj["data"]["config.yaml"].strip(), "enableUserWorkload: true")
+            self.assertEqual(
+                obj["data"]["config.yaml"].strip(), "enableUserWorkload: true"
+            )
 
-        MODULE.reconcile("openshift-monitoring", "cluster-monitoring-config", {"enableUserWorkload": True}, getter, saver)
+        MODULE.reconcile(
+            "openshift-monitoring",
+            "cluster-monitoring-config",
+            {"enableUserWorkload": True},
+            getter,
+            saver,
+        )
         self.assertEqual(state["n"], 2)
 
 

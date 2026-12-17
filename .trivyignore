@@ -1,5 +1,12 @@
 # OpenShift restricted SCC assigns the UID and GID from the namespace range.
-KSV-0020
-KSV-0021
-# The label Job uses registry.redhat.io/openshift4/ose-cli-rhel9.
-KSV-0125
+AVD-KSV-0020
+AVD-KSV-0021
+# The label and bucket Jobs use registry.redhat.io/openshift4/ose-cli-rhel9,
+# which trivy does not treat as a trusted registry.
+AVD-KSV-0125
+# The noobaa Role writes the thanos-object-storage Secret from the
+# ObjectBucketClaim; managing secrets in that namespace is its purpose.
+AVD-KSV-0113
+# The script ConfigMap holds the Python that writes thanos.yaml, not secret
+# data; the rule matches the file name.
+AVD-KSV-0109
