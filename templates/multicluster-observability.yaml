@@ -1,7 +1,16 @@
 {{- if .Values.acmObservability.multiClusterObservability.enabled }}
 {{- $class := include "openshift-observability.acm.storageClassName" . | trim }}
 {{- $objectStorage := .Values.acmObservability.multiClusterObservability.metricObjectStorage }}
-{{- $meta := dict "name" .Values.acmObservability.multiClusterObservability.name "namespace" "" "root" $ "component" "multicluster-observability" "labels" (dict) "annotations" (dict "argocd.argoproj.io/sync-wave" "1") }}
+{{- /*
+RHACM 5's MultiClusterObservability validating webhook rejects the create
+when the object-storage Secret does not exist yet (and its content must be
+a valid Thanos object-store config). The NooBaa bootstrap Job in wave 3
+writes that Secret, and Argo CD waits for a wave to be healthy — Job
+completion — before the next wave. Wave 4 therefore guarantees the Secret
+exists. On RHACM 2.17 the same order works; the Secret simply exists
+earlier than the webhook there requires.
+*/}}
+{{- $meta := dict "name" .Values.acmObservability.multiClusterObservability.name "namespace" "" "root" $ "component" "multicluster-observability" "labels" (dict) "annotations" (dict "argocd.argoproj.io/sync-wave" "4") }}
 ---
 apiVersion: observability.open-cluster-management.io/v1beta2
 kind: MultiClusterObservability
