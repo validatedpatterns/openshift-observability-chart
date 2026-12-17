@@ -1,0 +1,22 @@
+{{- range $name, $link := .Values.consoleLinks }}
+{{- if $link.enabled }}
+{{- $location := $link.location | default "ApplicationMenu" }}
+{{- $menu := default (dict) $link.applicationMenu }}
+{{- $meta := dict "name" $name "namespace" "" "root" $ "component" "console-link" "labels" (dict) "annotations" (default (dict) $link.annotations) }}
+---
+apiVersion: console.openshift.io/v1
+kind: ConsoleLink
+{{ include "openshift-observability.metadata" $meta }}
+spec:
+  location: {{ $location }}
+  text: {{ $link.text | default $name }}
+  href: {{ include "openshift-observability.consoleLink.href" (list $ $link $name) | quote }}
+{{- if eq $location "ApplicationMenu" }}
+  applicationMenu:
+    section: {{ $menu.section | default "Red Hat Applications" | quote }}
+    {{- with $menu.imageURL }}
+    imageURL: {{ . | quote }}
+    {{- end }}
+{{- end }}
+{{- end }}
+{{- end }}

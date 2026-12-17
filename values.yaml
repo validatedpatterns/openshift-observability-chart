@@ -29,6 +29,17 @@ dashboardDefaults:
 # file is a path inside this chart. The inline document is a JSON string or object.
 dashboards: {}
 
+# -- ConsoleLink objects keyed by name, for links inside the OpenShift console
+# (for example the application launcher grid). Each entry accepts enabled,
+# text, location, href or grafanaDashboard, applicationMenu, and annotations.
+# location defaults to ApplicationMenu; HelpMenu needs nothing extra.
+# applicationMenu accepts section (defaults to Red Hat Applications) and
+# imageURL. grafanaDashboard builds an href to a dashboard in the RHACM
+# observability Grafana from uid and an optional slug, using the route host
+# grafana-<acmObservability.namespace>.<global.hubClusterDomain> unless
+# grafanaDashboard.host overrides it. Set href directly for anything else.
+consoleLinks: {}
+
 # -- PrometheusRule objects keyed by name.
 # Each entry accepts enabled, namespace, labels, annotations, and groups.
 prometheusRules: {}
@@ -105,6 +116,15 @@ acmObservability:
     enabled: true
     # -- Object name. Advanced Cluster Management expects observability.
     name: observability
+    # -- Optional capabilities block for MultiClusterObservability, copied through as written.
+    # RHACM 2.17 Technology Preview: capabilities.platform.metrics.default.enabled turns on the
+    # multicluster observability add-on (MCOA) platform metrics, and capabilities.platform.metrics.ui.enabled
+    # renders hub and managed cluster dashboards in Perses (Observe -> Dashboards (Perses)) through the
+    # Cluster Observability Operator console plugin. Enabling platform metrics replaces the legacy metrics
+    # collectors, so observability-metrics-custom-allowlist stops being sufficient for custom metrics;
+    # RHACM documents migrating custom allowlists to ScrapeConfig and PrometheusRule resources.
+    # Perses dashboards are GA and the default multicluster view in RHACM 5.
+    capabilities: {}
     # -- StatefulSet storage class. Empty uses AWS gp3-csi, Azure managed-csi, or GCP standard-csi from clusterPlatform.
     storageClassName: ""
     metricObjectStorage:

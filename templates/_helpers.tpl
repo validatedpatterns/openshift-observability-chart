@@ -25,6 +25,50 @@ app.kubernetes.io/part-of: openshift-observability
 {{- end -}}
 
 {{/*
+Host of the RHACM observability Grafana route. grafanaDashboard.host wins;
+otherwise the host follows the OpenShift route convention
+grafana-<acmObservability.namespace>.<domain>, where the domain is the
+global.hubClusterDomain the patterns operator injects.
+*/}}
+{{- define "openshift-observability.grafana.host" -}}
+{{- $root := index . 0 -}}
+{{- $dash := index . 1 -}}
+{{- if $dash.host -}}
+{{- $dash.host -}}
+{{- else -}}
+{{- $global := $root.Values.global | default dict -}}
+{{- $domain := "" -}}
+{{- if kindIs "map" $global -}}
+{{- $domain = index $global "hubClusterDomain" | default "" -}}
+{{- end -}}
+{{- if not $domain -}}
+{{- fail "consoleLinks grafanaDashboard needs global.hubClusterDomain (set by the patterns operator) or an explicit grafanaDashboard.host" -}}
+{{- end -}}
+{{- printf "grafana-%s.%s" (default "open-cluster-management-observability" $root.Values.acmObservability.namespace) $domain -}}
+{{- end -}}
+{{- end -}}
+
+{{/*
+href for one ConsoleLink. Caller passes a list: root, link, name.
+An explicit href wins; grafanaDashboard builds a link to a dashboard by uid
+in the RHACM observability Grafana. slug defaults to the uid.
+*/}}
+{{- define "openshift-observability.consoleLink.href" -}}
+{{- $root := index . 0 -}}
+{{- $link := index . 1 -}}
+{{- $name := index . 2 -}}
+{{- if $link.href -}}
+{{- $link.href -}}
+{{- else if $link.grafanaDashboard -}}
+{{- $uid := required (printf "consoleLink %s grafanaDashboard needs uid" $name) $link.grafanaDashboard.uid -}}
+{{- $host := include "openshift-observability.grafana.host" (list $root $link.grafanaDashboard) -}}
+{{- printf "https://%s/d/%s/%s" $host $uid ($link.grafanaDashboard.slug | default $uid) -}}
+{{- else -}}
+{{- fail (printf "consoleLink %s needs href or grafanaDashboard" $name) -}}
+{{- end -}}
+{{- end -}}
+
+{{/*
 One metrics_list.yaml section. Caller passes a list: title, value.
 */}}
 {{- define "openshift-observability.metricsSection" -}}

@@ -5,14 +5,53 @@
 
 {{ template "chart.description" . }}
 
-A default install creates `MultiClusterObservability` and runs a bootstrap Job and a CronJob that set `openshift.io/cluster-monitoring=true` on `openshift-operators`. That is the Regional-DR monitoring label on the hub. Set `clusterMonitoringLabel.enabled` to `false` to skip the label. Set `clusterMonitoringLabel.managedClusters.namespaces` to apply that label on managed clusters with an RHACM policy. Set `acmObservability.multiClusterObservability.enabled` to `false` to skip the observability object.
+A default install creates `MultiClusterObservability` and runs a bootstrap Job and a CronJob that set `openshift.io/cluster-monitoring=true` on `openshift-operators`. That is the Regional-DR monitoring label on the hub. Set `clusterMonitoringLabel.enabled` to `false` to skip the label, and `clusterMonitoringLabel.managedClusters.namespaces` to apply that label on managed clusters with an RHACM policy.
+
+Set `acmObservability.multiClusterObservability.enabled` to `false` to skip the observability object.
 
 Thanos Ruler storage follows `clusterPlatform` when that is set, otherwise `global.clusterPlatform` from the patterns operator. AWS, Azure, and GCP use `gp3-csi`, `managed-csi`, and `standard-csi`. Other platforms get no storage class unless you set `monitoring.thanos.storageClassName`. Set `monitoring.thanos.enabled` to `false` to skip it.
 
-The chart does not adopt `cluster-monitoring-config`. A bootstrap Job and a CronJob merge `enableUserWorkload: true` into that ConfigMap and leave keys they do not set, including the endpoint observability operator's Alertmanager and label entries. The same Job waits until `openshift-user-workload-monitoring` exists, then merges `user-workload-monitoring-config` the same way. Set `monitoring.cluster.config.enableUserWorkload` to `false` to skip both.
+The chart does not adopt `cluster-monitoring-config`. A bootstrap Job and a CronJob merge `enableUserWorkload: true` into that ConfigMap and leave keys they do not set, including the endpoint observability operator's Alertmanager and label entries. Set `monitoring.cluster.config.enableUserWorkload` to `false` to skip both.
+
+The same Job waits until `openshift-user-workload-monitoring` exists, then merges `user-workload-monitoring-config` the same way.
 
 Dashboards, rules, and the RHACM allowlist stay off until you set them. Disaster recovery on the hub follows the two OpenShift Data Foundation 4.22 usages in
 [Monitoring disaster recovery health](https://docs.redhat.com/en/documentation/red_hat_openshift_data_foundation/4.22/html/configuring_openshift_data_foundation_disaster_recovery_for_openshift_workloads/monitoring_disaster_recovery_health).
+
+## Console links
+
+`consoleLinks.<name>` publishes a `ConsoleLink`, so a dashboard or any other URL is reachable from the OpenShift console application launcher (the 3x3 grid in the console header). `grafanaDashboard` builds the href to a dashboard in the RHACM observability Grafana from its `uid`:
+
+```yaml
+consoleLinks:
+  rdr-rpo-compliance:
+    enabled: true
+    text: Regional DR - RPO Compliance
+    grafanaDashboard:
+      uid: rdr-rpo-compliance
+    applicationMenu:
+      section: Disaster Recovery
+```
+
+The Grafana host follows `grafana-<acmObservability.namespace>.<global.hubClusterDomain>`, where the domain is the one the patterns operator injects. Set `href` for anything else, and `grafanaDashboard.host` when the route differs.
+
+## Perses dashboards (RHACM 2.17 Technology Preview, RHACM 5 GA)
+
+`acmObservability.multiClusterObservability.capabilities` is copied through into `MultiClusterObservability` as written. Enabling `platform.metrics.default` turns on the multicluster observability add-on (MCOA) platform metrics, and `platform.metrics.ui` renders hub and managed cluster dashboards in Perses through the Cluster Observability Operator console plugin, alongside Grafana:
+
+```yaml
+acmObservability:
+  multiClusterObservability:
+    capabilities:
+      platform:
+        metrics:
+          default:
+            enabled: true
+          ui:
+            enabled: true
+```
+
+Enabling platform metrics replaces the legacy metrics collectors, so `observability-metrics-custom-allowlist` stops being sufficient for custom metrics; RHACM documents migrating custom allowlists to `ScrapeConfig` and `PrometheusRule` resources. Grafana dashboards remain available in RHACM 5, and COO ships a Grafana import tool for converting dashboard JSON to `PersesDashboard` resources.
 
 Both usages need OpenShift 4.17, the Data Foundation Multicluster Orchestrator console plugin, and RHACM. `MultiClusterObservability` turns the disaster recovery Overview cards on.
 
@@ -20,7 +59,9 @@ A default install creates the Thanos bucket on hub NooBaa and writes secret `tha
 
 ## Thanos object storage
 
-The hub Multicloud Object Gateway storage class `openshift-storage.noobaa.io` is the default. Ceph RGW uses the same claim with storage class `ocs-storagecluster-ceph-rgw`. An ObjectBucketClaim creates the bucket. A bootstrap Job waits for its Secret and ConfigMap, writes `thanos.yaml`, and a CronJob keeps that secret current. The endpoint is the in-cluster service `s3.openshift-storage.svc:443` over HTTPS. The NooBaa certificate is not in the Thanos trust store, so the secret sets `http_config.insecure_skip_verify`. Thanos treats its own `insecure: true` as plain HTTP, and NooBaa closes that connection.
+The hub Multicloud Object Gateway storage class `openshift-storage.noobaa.io` is the default. Ceph RGW uses the same claim with storage class `ocs-storagecluster-ceph-rgw`. An ObjectBucketClaim creates the bucket.
+
+A bootstrap Job waits for its Secret and ConfigMap, writes `thanos.yaml`, and a CronJob keeps that secret current. The endpoint is the in-cluster service `s3.openshift-storage.svc:443` over HTTPS. The NooBaa certificate is not in the Thanos trust store, so the secret sets `http_config.insecure_skip_verify`. Thanos treats its own `insecure: true` as plain HTTP, and NooBaa closes that connection.
 
 The Job deletes a leftover ExternalSecret of the same name so an earlier Vault copy does not overwrite the bucket credentials.
 
@@ -74,7 +115,7 @@ config:
       "type": "service_account",
       "project_id": "PROJECT_ID",
       "private_key_id": "KEY_ID",
-      "private_key": "-----BEGIN PRIVATE KEY-----\nPRIVATE_KEY\n-----END PRIVATE KEY-----\n",
+      "private_key": "PRIVATE_KEY_PEM",
       "client_email": "thanos@PROJECT_ID.iam.gserviceaccount.com",
       "client_id": "CLIENT_ID",
       "auth_uri": "https://accounts.google.com/o/oauth2/auth",
@@ -96,7 +137,7 @@ config:
   max_retries: 0
 ```
 
-A user-assigned managed identity omits the account key. `user_assigned_id` is the identity client id, and that identity needs Storage Blob Data Contributor on the container:
+A user-assigned managed identity omits the account key. `user_assigned_id` is the identity client ID, and that identity needs Storage Blob Data Contributor on the container:
 
 ```yaml
 type: AZURE
@@ -179,7 +220,9 @@ Layer a second values file, or add keys beside the allowlist:
 
 ### 0.1.0
 
-First release. Generic console dashboards, Prometheus rules, ServiceMonitors, PodMonitors, and an RHACM metrics allowlist. A default install creates `MultiClusterObservability`. A bootstrap Job and CronJob keep `openshift.io/cluster-monitoring=true` on `openshift-operators` unless `clusterMonitoringLabel.enabled` is false. `clusterMonitoringLabel.managedClusters.namespaces` propagates that label to managed clusters with an RHACM policy.
+First release. Generic console dashboards, Prometheus rules, ServiceMonitors, PodMonitors, and an RHACM metrics allowlist. A default install creates `MultiClusterObservability`. A bootstrap Job and CronJob keep `openshift.io/cluster-monitoring=true` on `openshift-operators` unless `clusterMonitoringLabel.enabled` is false.
+
+`clusterMonitoringLabel.managedClusters.namespaces` propagates that label to managed clusters with an RHACM policy.
 
 Thanos Ruler persistent storage follows `clusterPlatform` or `global.clusterPlatform` for AWS, Azure, and GCP. A Job merges that Thanos Ruler storage into `user-workload-monitoring-config` after its namespace exists, and merges `enableUserWorkload` into `cluster-monitoring-config` without replacing the observability operator's keys.
 

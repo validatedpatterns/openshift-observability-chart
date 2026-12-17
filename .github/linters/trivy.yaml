@@ -1,0 +1,14 @@
+---
+# Replaces the super-linter default trivy config, so keep its scanners.
+disable-telemetry: true
+exit-code: 1
+exit-on-eol: 2
+scan:
+  scanners:
+    - vuln
+    - misconfig
+    - secret
+  skip-files:
+    # The GCS service-account JSON example is documentation, not a real key;
+    # trivy's gcp-service-account rule matches the example's JSON type line.
+    - README.md.gotmpl

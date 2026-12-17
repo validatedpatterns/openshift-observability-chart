@@ -105,3 +105,53 @@ tests:
           path: spec.storageConfig.storageClass
           value: managed-csi
         template: templates/multicluster-observability.yaml
+
+  - it: omits capabilities by default
+    values:
+      - ../examples/regional-dr-values.yaml
+    asserts:
+      - notExists:
+          path: spec.capabilities
+        template: templates/multicluster-observability.yaml
+
+  - it: creates MultiClusterObservability after the storage-secret jobs
+    # RHACM 5's validating webhook rejects the create until the
+    # thanos-object-storage Secret exists. The NooBaa bootstrap Job that
+    # writes it runs in wave 3, so the MultiClusterObservability must be a
+    # later wave. Argo CD waits for Job completion between waves.
+    values:
+      - ../examples/regional-dr-values.yaml
+    asserts:
+      - equal:
+          path: metadata.annotations["argocd.argoproj.io/sync-wave"]
+          value: "4"
+        template: templates/multicluster-observability.yaml
+
+  - it: copies a capabilities block into MultiClusterObservability
+    values:
+      - ../examples/regional-dr-values.yaml
+    set:
+      acmObservability:
+        multiClusterObservability:
+          capabilities:
+            platform:
+              metrics:
+                default:
+                  enabled: true
+                ui:
+                  enabled: true
+    asserts:
+      - equal:
+          path: spec.capabilities
+          value:
+            platform:
+              metrics:
+                default:
+                  enabled: true
+                ui:
+                  enabled: true
+        template: templates/multicluster-observability.yaml
+      - equal:
+          path: spec.observabilityAddonSpec
+          value: {}
+        template: templates/multicluster-observability.yaml
